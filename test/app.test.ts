@@ -155,7 +155,7 @@ test('an event moved to an earlier day while the pages are read is still listed,
   try {
     const { body } = await app.get('/');
     assert.equal(app.asked[0].query.get('sort'), null);
-    assert.deepEqual(listed(body).map((line) => line.split(': ')[1]), [
+    assert.deepEqual(listed(body).map((line) => line.split(' | ').slice(1).join(', ')), [
       'Moved knot class, Hall',
       'Mid walk, Pier',
       'Late quiz, Hall',
