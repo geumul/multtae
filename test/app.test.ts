@@ -36,8 +36,11 @@ async function multtaeFor(reply: Reply, { today = TODAY } = {}) {
 }
 
 // The list, as the page shows it: one line per event, in order.
+// Each line is its day, title and place, in that order, with " | " between them.
 function listed(body: string): string[] {
-  return [...body.matchAll(/<li>(.*?)<\/li>/g)].map((match) => match[1].replace(/<[^>]+>/g, ''));
+  return [...body.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((match) =>
+    match[1].replace(/<[^>]+>/g, '\n').split('\n').map((part) => part.trim()).filter(Boolean).join(' | '),
+  );
 }
 
 test('asks sallimmang for the event type only, with the token, never the other types', async () => {
@@ -70,8 +73,8 @@ test('lists upcoming events soonest first, leaves out a day-less event, says whe
     const { status, body } = await app.get('/');
     assert.equal(status, 200);
     assert.deepEqual(listed(body), [
-      'Wednesday, 23 December 2026: Knot class, Place not given',
-      'Thursday, 24 December 2026: Harbour quiz, Dock hall',
+      'Wednesday, 23 December 2026 | Knot class | Place not given',
+      'Thursday, 24 December 2026 | Harbour quiz | Dock hall',
     ]);
     assert.doesNotMatch(body, /No date/);
   } finally {
@@ -127,7 +130,7 @@ test('follows the next page until there is none', async () => {
     const { body } = await app.get('/');
     assert.equal(call, 2);
     assert.equal(app.asked[1].query.get('cursor'), 'NEXT1');
-    assert.deepEqual(listed(body).map((line) => line.split(': ')[1]), ['First, Hall', 'Second, Hall']);
+    assert.deepEqual(listed(body).map((line) => line.split(' | ').slice(1).join(', ')), ['First, Hall', 'Second, Hall']);
   } finally {
     await app.close();
   }
@@ -172,9 +175,44 @@ test('a place filter shows only that place, and offers the places on the list', 
   });
   try {
     const { body } = await app.get('/?place=Pier');
-    assert.deepEqual(listed(body).map((line) => line.split(': ')[1]), ['Walk, Pier']);
+    assert.deepEqual(listed(body).map((line) => line.split(' | ').slice(1).join(', ')), ['Walk, Pier']);
     assert.match(body, /<option value="Dock hall">/);
     assert.match(body, /<option value="Pier" selected>/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the place in the address stays selected when nothing is on it, and says what was asked', async () => {
+  const app = await multtaeFor({ body: { entries: [], next: null } });
+  try {
+    const { body } = await app.get('/?day=2026-12-24&place=Harbour%20Hall');
+    assert.match(body, /<option value="Harbour Hall" selected>/);
+    assert.match(body, /Nothing upcoming at Harbour Hall on Thursday, 24 December 2026\./);
+    assert.match(body, /<a href="\/">Show everything upcoming<\/a>/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the place in the address stays selected when sallimmang cannot be asked', async () => {
+  const app = await multtaeFor({ status: 500, body: { error: { message: 'broken' } } });
+  try {
+    const { body } = await app.get('/?place=Harbour%20Hall');
+    assert.match(body, /<option value="Harbour Hall" selected>/);
+    assert.match(body, /Can't get the list right now/);
+    assert.match(body, /Show everything upcoming/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('an unfiltered page has no way to show everything, because it already does', async () => {
+  const app = await multtaeFor({ body: { entries: [], next: null } });
+  try {
+    const { body } = await app.get('/');
+    assert.match(body, /Nothing upcoming\./);
+    assert.doesNotMatch(body, /Show everything upcoming/);
   } finally {
     await app.close();
   }

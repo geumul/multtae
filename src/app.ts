@@ -41,7 +41,7 @@ export function createHandler({ client, today, log }: AppOptions) {
       today: now,
       day,
       place,
-      places: placesOf(found ?? []),
+      places: placesOf(found ?? [], place),
       events,
       more: result.ok && result.more,
       notice: notes.length === 0 ? undefined : notes.join(' '),
@@ -51,8 +51,11 @@ export function createHandler({ client, today, log }: AppOptions) {
   };
 }
 
-function placesOf(events: Event[]): string[] {
+// The place in the address is always one of the choices, even when no event is on it or sallimmang can't be asked, so
+// the box never shows "All places" while the list is still filtered by one.
+function placesOf(events: Event[], chosen: string | undefined): string[] {
   const places = new Set<string>();
+  if (chosen !== undefined) places.add(chosen);
   for (const event of events) if (event.place !== undefined) places.add(event.place);
   return [...places].sort((a, b) => a.localeCompare(b));
 }
