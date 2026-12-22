@@ -1,0 +1,14 @@
+{
+  "sallimmang": 3,
+  "types": [
+    {
+      "key": "event",
+      "label": "Event",
+      "fields": [
+        { "key": "title", "label": "Title", "kind": "text", "required": true, "removed": false },
+        { "key": "day", "label": "Day", "kind": "date", "required": true, "removed": false },
+        { "key": "place", "label": "Place", "kind": "text", "required": false, "removed": false }
+      ]
+    }
+  ]
+}

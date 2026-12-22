@@ -1,0 +1,210 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer, type Server } from 'node:http';
+import { createHandler } from '../src/app.ts';
+import { sallimmangClient } from '../src/sallimmang.ts';
+import { eventEntry, stubSallimmang, type Reply } from './stub.ts';
+
+const TODAY = '2026-12-22';
+const TOKEN = 'slm_read_token_for_the_tests_only_0123456789';
+
+// Starts multtae on a free port against a stub, and returns a function that asks it for a path.
+async function multtaeFor(reply: Reply, { today = TODAY } = {}) {
+  const sallimmang = await stubSallimmang(reply);
+  const logged: string[] = [];
+  const handler = createHandler({
+    client: sallimmangClient({ base: sallimmang.url, token: TOKEN, timeoutMs: 2000 }),
+    today: () => today,
+    log: (message) => logged.push(message),
+  });
+  const server: Server = createServer((request, response) => void handler(request, response));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as { port: number };
+  const get = async (path: string, init: RequestInit = {}) => {
+    const response = await fetch(`http://127.0.0.1:${port}${path}`, { redirect: 'manual', ...init });
+    return { status: response.status, headers: response.headers, body: await response.text() };
+  };
+  return {
+    get,
+    asked: sallimmang.asked,
+    logged,
+    close: async () => {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await sallimmang.close();
+    },
+  };
+}
+
+// The list, as the page shows it: one line per event, in order.
+function listed(body: string): string[] {
+  return [...body.matchAll(/<li>(.*?)<\/li>/g)].map((match) => match[1].replace(/<[^>]+>/g, ''));
+}
+
+test('asks sallimmang for the event type only, with the token, never the other types', async () => {
+  const app = await multtaeFor({ body: { entries: [], next: null } });
+  try {
+    await app.get('/');
+    await app.get('/?day=2026-12-30&place=Dock%20hall');
+    assert.ok(app.asked.length >= 2);
+    for (const asked of app.asked) {
+      assert.equal(asked.path, '/api/types/event/entries');
+      assert.equal(asked.authorization, `Bearer ${TOKEN}`);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('lists upcoming events soonest first, leaves out a day-less event, says when there is no place', async () => {
+  const app = await multtaeFor({
+    body: {
+      entries: [
+        eventEntry('b', { title: 'Knot class', day: '2026-12-23', place: null }),
+        eventEntry('c', { title: 'No date', place: 'Hall' }),
+        eventEntry('a', { title: 'Harbour quiz', day: '2026-12-24', place: 'Dock hall' }),
+      ],
+      next: null,
+    },
+  });
+  try {
+    const { status, body } = await app.get('/');
+    assert.equal(status, 200);
+    assert.deepEqual(listed(body), [
+      'Wednesday, 23 December 2026: Knot class, Place not given',
+      'Thursday, 24 December 2026: Harbour quiz, Dock hall',
+    ]);
+    assert.doesNotMatch(body, /No date/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('says nothing is upcoming, instead of showing an empty list', async () => {
+  const app = await multtaeFor({ body: { entries: [], next: null } });
+  try {
+    const { status, body } = await app.get('/');
+    assert.equal(status, 200);
+    assert.match(body, /Nothing upcoming\./);
+  } finally {
+    await app.close();
+  }
+});
+
+test('when sallimmang is down, says it cannot get the list and never shows a count in its place', async () => {
+  const app = await multtaeFor({ status: 500, body: { error: { message: 'broken' } } });
+  try {
+    const { status, body } = await app.get('/');
+    assert.equal(status, 503);
+    assert.match(body, /Can't get the list right now/);
+    assert.doesNotMatch(body, /Nothing upcoming/);
+    assert.ok(app.logged.some((line) => line.includes('sallimmang couldn\'t be read')));
+  } finally {
+    await app.close();
+  }
+});
+
+test('when a list is not a list, says it cannot get the list', async () => {
+  const app = await multtaeFor({ body: { something: 'else' } });
+  try {
+    const { status, body } = await app.get('/');
+    assert.equal(status, 503);
+    assert.match(body, /Can't get the list right now/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('follows the next page until there is none', async () => {
+  let call = 0;
+  const app = await multtaeFor(({ query }) => {
+    call += 1;
+    if (query.get('cursor') === null) {
+      return { body: { entries: [eventEntry('a', { title: 'First', day: '2026-12-23', place: 'Hall' })], next: 'NEXT1' } };
+    }
+    return { body: { entries: [eventEntry('b', { title: 'Second', day: '2026-12-24', place: 'Hall' })], next: null } };
+  });
+  try {
+    const { body } = await app.get('/');
+    assert.equal(call, 2);
+    assert.equal(app.asked[1].query.get('cursor'), 'NEXT1');
+    assert.deepEqual(listed(body).map((line) => line.split(': ')[1]), ['First, Hall', 'Second, Hall']);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a day filter asks for that day only, and a day that has passed is set aside', async () => {
+  const app = await multtaeFor({ body: { entries: [], next: null } });
+  try {
+    await app.get('/?day=2026-12-30');
+    assert.equal(app.asked[0].query.get('data.day.from'), '2026-12-30');
+    assert.equal(app.asked[0].query.get('data.day.to'), '2026-12-30');
+
+    const past = await app.get('/?day=2026-12-01');
+    assert.match(past.body, /That day has passed/);
+    assert.equal(app.asked[1].query.get('data.day.from'), TODAY);
+    assert.equal(app.asked[1].query.get('data.day.to'), null);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a day that is not a day is set aside with a sentence, not passed on', async () => {
+  const app = await multtaeFor({ body: { entries: [], next: null } });
+  try {
+    const { body } = await app.get('/?day=2026-02-30');
+    assert.match(body, /That isn&#39;t a day/);
+    assert.equal(app.asked[0].query.get('data.day.to'), null);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a place filter shows only that place, and offers the places on the list', async () => {
+  const app = await multtaeFor({
+    body: {
+      entries: [
+        eventEntry('a', { title: 'Quiz', day: '2026-12-24', place: 'Dock hall' }),
+        eventEntry('b', { title: 'Walk', day: '2026-12-25', place: 'Pier' }),
+      ],
+      next: null,
+    },
+  });
+  try {
+    const { body } = await app.get('/?place=Pier');
+    assert.deepEqual(listed(body).map((line) => line.split(': ')[1]), ['Walk, Pier']);
+    assert.match(body, /<option value="Dock hall">/);
+    assert.match(body, /<option value="Pier" selected>/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a title with HTML in it is shown as text', async () => {
+  const app = await multtaeFor({
+    body: { entries: [eventEntry('a', { title: '<img src=x onerror=alert(1)>', day: '2026-12-24', place: 'A & B' })], next: null },
+  });
+  try {
+    const { body } = await app.get('/');
+    assert.doesNotMatch(body, /<img/);
+    assert.match(body, /&#60;img/);
+    assert.match(body, /A &#38; B/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the token never reaches the page, and only GET is answered', async () => {
+  const app = await multtaeFor({ body: { entries: [], next: null } });
+  try {
+    const page = await app.get('/');
+    assert.doesNotMatch(page.body, new RegExp(TOKEN));
+    const post = await app.get('/', { method: 'POST', body: 'x=1' });
+    assert.equal(post.status, 405);
+    const other = await app.get('/anything');
+    assert.equal(other.status, 404);
+    assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'none'/);
+  } finally {
+    await app.close();
+  }
+});
