@@ -60,7 +60,7 @@ test('lists upcoming events soonest first, leaves out a day-less event, says whe
     body: {
       entries: [
         eventEntry('b', { title: 'Knot class', day: '2026-12-23', place: null }),
-        eventEntry('c', { title: 'No date', place: 'Hall' }),
+        eventEntry('c', { title: 'No date', day: null, place: 'Hall' }),
         eventEntry('a', { title: 'Harbour quiz', day: '2026-12-24', place: 'Dock hall' }),
       ],
       next: null,
@@ -206,5 +206,46 @@ test('the token never reaches the page, and only GET is answered', async () => {
     assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'none'/);
   } finally {
     await app.close();
+  }
+});
+
+test('a place that is not on the event type at all refuses the list, instead of saying Place not given on every event', async () => {
+  const app = await multtaeFor({
+    body: {
+      entries: [
+        eventEntry('a', { title: 'Knot class', day: '2026-12-23', place: null }),
+        eventEntry('b', { title: 'Quiz', day: '2026-12-24' }),
+      ],
+      next: null,
+    },
+  });
+  try {
+    const { status, body } = await app.get('/');
+    assert.equal(status, 503);
+    assert.match(body, /Can't get the list right now/);
+    assert.doesNotMatch(body, /Place not given/);
+    assert.ok(app.logged.some((line) => line.includes('"place"')));
+  } finally {
+    await app.close();
+  }
+});
+
+test('a title or a day taken off the type refuses the list too, and a null place is still not given', async () => {
+  const noTitle = await multtaeFor({ body: { entries: [eventEntry('a', { day: '2026-12-24', place: 'Hall' })], next: null } });
+  try {
+    const { status } = await noTitle.get('/');
+    assert.equal(status, 503);
+    assert.ok(noTitle.logged.some((line) => line.includes('"title"')));
+  } finally {
+    await noTitle.close();
+  }
+
+  const noDay = await multtaeFor({ body: { entries: [eventEntry('a', { title: 'Quiz', place: 'Hall' })], next: null } });
+  try {
+    const { status } = await noDay.get('/');
+    assert.equal(status, 503);
+    assert.ok(noDay.logged.some((line) => line.includes('"day"')));
+  } finally {
+    await noDay.close();
   }
 });
