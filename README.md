@@ -29,7 +29,7 @@ from the `multtae` folder and press **See what it changes**, then **Load**. You 
 and a Place. If that sallimmang had an `event` type before, read what it says it will change first.
 
 **4. Add some events.** Choose **Event**, then **Add an entry**. Fill in the title and the day. The place is optional:
-leave it empty and the page says **Place not given**. An event with no day isn't listed at all.
+leave it empty and the page says **Place not given**. Day is required on the type, so every event has one; an entry with an empty day isn't listed.
 
 **5. Make a read token.** Choose **Tokens**, name it `multtae`, keep **Read**, press **Make token** and copy it. It's
 shown once.
@@ -61,6 +61,7 @@ If it stops at once, the last lines say what's missing: a token, or a time zone 
 | sallimmang can't be reached, or answers with an error | `Can't get the list right now. Try again in a moment.` It never shows an empty list or a number in its place, because somebody might stay home on the strength of "nothing on". |
 | An event with no place | `Place not given` |
 | An event with no day | not listed |
+| A field taken off the type (Title, Day or Place) | `Can't get the list right now.` The terminal says which field is gone. Empty is not the same as gone: an empty place is `Place not given`, a removed one refuses the list. |
 
 **Upcoming** means dated today or later. A day in the past is set aside, and the list starts from today.
 

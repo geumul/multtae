@@ -53,8 +53,11 @@ export function sallimmangClient({ base, token, fetch: send = fetch, timeoutMs =
   };
 }
 
-// Only the parts this page uses. A day that isn't a day is dropped, so it can't land on the wrong date. A missing or
-// empty place is "not given", not an error. A title that's missing shows as untitled.
+// Only the parts this page uses. A day that isn't a day is dropped, so it can't land on the wrong date. An empty place
+// (null) is "not given", not an error. A field that isn't on the entry at all (taken off the type) is different: it
+// means the type changed under us, so the whole list is refused rather than shown with "Place not given" on every event.
+const FIELDS = ['title', 'day', 'place'] as const;
+
 function readPage(body: unknown): { events: Event[]; next: string | null } {
   if (typeof body !== 'object' || body === null || !Array.isArray((body as { entries?: unknown }).entries)) {
     throw new Error('sallimmang sent a list that is not a list of entries');
@@ -67,6 +70,9 @@ function readPage(body: unknown): { events: Event[]; next: string | null } {
     if (typeof entry !== 'object' || entry === null) continue;
     const { id, type, data } = entry as { id?: unknown; type?: unknown; data?: unknown };
     if (type !== EVENT_TYPE || typeof id !== 'string' || typeof data !== 'object' || data === null) continue;
+    for (const field of FIELDS) {
+      if (!Object.hasOwn(data, field)) throw new Error(`sallimmang's event type has no "${field}" field any more`);
+    }
     const { title, day, place } = data as { title?: unknown; day?: unknown; place?: unknown };
     if (!isDay(day)) continue;
     events.push({
