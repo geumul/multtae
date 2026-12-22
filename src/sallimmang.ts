@@ -1,5 +1,5 @@
 // The one place this app talks to sallimmang. It asks for one type, `event`, and nothing else. The token stays here and
-// never reaches a page. See README: a read token can read every type, so the type is named in this file only.
+// never reaches a page. The type is named in this file only; see the README for what the token can open.
 import { isDay } from './days.ts';
 
 export const EVENT_TYPE = 'event';
