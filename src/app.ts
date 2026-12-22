@@ -14,8 +14,9 @@ export type AppOptions = {
 export function createHandler({ client, today, log }: AppOptions) {
   return async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (request.method !== 'GET') return send(response, 405, 'Only GET is allowed here.', { allow: 'GET' });
-    const url = new URL(request.url ?? '/', 'http://multtae.local');
-    if (url.pathname !== '/') return send(response, 404, 'Not here. The what\'s-on page is at /.');
+    // parse, not new URL: "//" isn't an address at all, and that's a 404 like any other wrong one.
+    const url = URL.parse(request.url ?? '/', 'http://multtae.local');
+    if (url?.pathname !== '/') return send(response, 404, 'Not here. The what\'s-on page is at /.');
 
     const now = today();
     const notes: string[] = [];

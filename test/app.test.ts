@@ -292,8 +292,9 @@ test('the token never reaches the page, and only GET is answered', async () => {
     assert.doesNotMatch(page.body, new RegExp(TOKEN));
     const post = await app.get('/', { method: 'POST', body: 'x=1' });
     assert.equal(post.status, 405);
-    const other = await app.get('/anything');
-    assert.equal(other.status, 404);
+    for (const wrong of ['/anything', '//', '///', '//?day=2026-12-24']) {
+      assert.equal((await app.get(wrong)).status, 404, wrong);
+    }
     assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'none'/);
   } finally {
     await app.close();

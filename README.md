@@ -57,7 +57,7 @@ If it stops at once, the last lines say what's missing: a token, or a time zone 
 | When | The page says |
 | --- | --- |
 | Nothing from today on | `Nothing upcoming.` |
-| Filters that match nothing | `Nothing upcoming for that day or place.` |
+| Filters that match nothing | What was asked, like `Nothing upcoming at Harbour Hall on Thursday, 24 December 2026.` |
 | sallimmang can't be reached, or answers with an error | `Can't get the list right now. Try again in a moment.` It never shows an empty list or a number in its place, because somebody might stay home on the strength of "nothing on". |
 | An event with no place | `Place not given` |
 | An event with no day | not listed |
