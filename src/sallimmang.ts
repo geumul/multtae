@@ -4,7 +4,7 @@ import { isDay } from './days.ts';
 
 export const EVENT_TYPE = 'event';
 const PAGE_SIZE = 200;
-// Fetched in the order sallimmang keeps (created first), not sorted by it: sorted paging can skip an event whose day
+// Fetched in the order sallimmang keeps (newest first), not sorted by it: sorted paging can skip an event whose day
 // changes while the pages are being read. So every page is read, and the list is sorted here. The ceiling is far past
 // any list this page has to show; if it's ever hit, the page says so rather than showing a part.
 const MAX_PAGES = 100;

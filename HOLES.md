@@ -12,7 +12,7 @@ Where sallimmang got in the way while building multtae. Each one: what I wanted,
 
 3. **Place filter can't be asked of sallimmang.** The place list is built from the events on the page, so it needs all
    of them. I filter by place here, not with `data.place=`. Cost: one request per page view that fetches the whole day
-   range, however narrow the place is. Not timed at 3,000 events yet.
+   range, however narrow the place is. Timed by Marisol at 3,000 events with a place picked: 47 ms.
 
 4. **Sorting and paging skip entries.** The README says not to sort when you want every entry, because an entry whose
    day changes while you page can move past you. So I don't ask sallimmang to sort: every page is read in its own
