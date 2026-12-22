@@ -136,6 +136,59 @@ test('follows the next page until there is none', async () => {
   }
 });
 
+test('an event moved to an earlier day while the pages are read is still listed, in day order', async () => {
+  // Created order: page 1 has the two later events; page 2 has one that sallimmang now says is on the 23rd.
+  const app = await multtaeFor(({ query }) => {
+    if (query.get('cursor') === null) {
+      return {
+        body: {
+          entries: [
+            eventEntry('a', { title: 'Late quiz', day: '2026-12-28', place: 'Hall' }),
+            eventEntry('b', { title: 'Mid walk', day: '2026-12-26', place: 'Pier' }),
+          ],
+          next: 'NEXT1',
+        },
+      };
+    }
+    return { body: { entries: [eventEntry('c', { title: 'Moved knot class', day: '2026-12-23', place: 'Hall' })], next: null } };
+  });
+  try {
+    const { body } = await app.get('/');
+    assert.equal(app.asked[0].query.get('sort'), null);
+    assert.deepEqual(listed(body).map((line) => line.split(': ')[1]), [
+      'Moved knot class, Hall',
+      'Mid walk, Pier',
+      'Late quiz, Hall',
+    ]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('3,000 upcoming events are all counted, and none is left out past 2,000', async () => {
+  const total = 3000;
+  const app = await multtaeFor(({ query }) => {
+    const page = Number(query.get('cursor') ?? 0);
+    const from = page * 200;
+    const entries = [];
+    for (let i = from; i < Math.min(from + 200, total); i++) {
+      // Day 1 is the last one, so the first page holds the events that sort last.
+      const day = `2026-12-${String(31 - (i % 30)).padStart(2, '0')}`;
+      entries.push(eventEntry(`e${i}`, { title: `Event ${i}`, day, place: 'Hall' }));
+    }
+    return { body: { entries, next: from + 200 < total ? String(page + 1) : null } };
+  });
+  try {
+    const { status, body } = await app.get('/');
+    assert.equal(status, 200);
+    assert.equal(app.asked.length, 15);
+    assert.equal(listed(body).length, total);
+    assert.doesNotMatch(body, /There are more events/);
+  } finally {
+    await app.close();
+  }
+});
+
 test('a day filter asks for that day only, and a day that has passed is set aside', async () => {
   const app = await multtaeFor({ body: { entries: [], next: null } });
   try {
