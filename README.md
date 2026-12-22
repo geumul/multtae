@@ -7,7 +7,7 @@ sallimmang gets in the way. The events live in sallimmang. This page only reads 
 there's no login and no form that writes.
 
 **What the page promises:** the what's-on page shows events only. The server asks sallimmang for the event type and
-nothing else, and the token you make in step 5 can't open anything else. A token that says `every type` on sallimmang's
+nothing else, and the token you make in step 5 can't open anything else. A token that says `every type, also ones added later` on sallimmang's
 **Tokens** page was made before you could tick types: make a new one as in step 5, then delete the old one.
 
 ## Quickstart
