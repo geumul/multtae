@@ -4,8 +4,10 @@ import { isDay } from './days.ts';
 
 export const EVENT_TYPE = 'event';
 const PAGE_SIZE = 200;
-// Ten pages of 200 is the most this page will fetch. More than that and the page says so, rather than showing a part.
-const MAX_PAGES = 10;
+// Fetched in the order sallimmang keeps (created first), not sorted by it: sorted paging can skip an event whose day
+// changes while the pages are being read. So every page is read, and the list is sorted here. The ceiling is far past
+// any list this page has to show; if it's ever hit, the page says so rather than showing a part.
+const MAX_PAGES = 100;
 
 export type Event = { id: string; title: string; day: string; place: string | undefined };
 
@@ -23,7 +25,7 @@ export function sallimmangClient({ base, token, fetch: send = fetch, timeoutMs =
   const root = base.replace(/\/+$/, '');
 
   async function pageOf(range: { from: string; to?: string }, cursor: string | undefined) {
-    const params = new URLSearchParams({ 'data.day.from': range.from, sort: 'data.day', limit: String(PAGE_SIZE) });
+    const params = new URLSearchParams({ 'data.day.from': range.from, limit: String(PAGE_SIZE) });
     if (range.to !== undefined) params.set('data.day.to', range.to);
     if (cursor !== undefined) params.set('cursor', cursor);
     const response = await send(`${root}/api/types/${EVENT_TYPE}/entries?${params}`, {
@@ -42,8 +44,8 @@ export function sallimmangClient({ base, token, fetch: send = fetch, timeoutMs =
         for (let page = 1; ; page++) {
           const result = await pageOf(range, cursor);
           events.push(...result.events);
-          if (result.next === null) return { ok: true, events, more: false };
-          if (page === MAX_PAGES) return { ok: true, events, more: true };
+          if (result.next === null) return { ok: true, events: soonestFirst(events), more: false };
+          if (page === MAX_PAGES) return { ok: true, events: soonestFirst(events), more: true };
           cursor = result.next;
         }
       } catch (error) {
@@ -51,6 +53,11 @@ export function sallimmangClient({ base, token, fetch: send = fetch, timeoutMs =
       }
     },
   };
+}
+
+// Soonest day first; events on the same day by title, then id, so the same list comes out every time.
+function soonestFirst(events: Event[]): Event[] {
+  return events.sort((a, b) => a.day.localeCompare(b.day) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
 }
 
 // Only the parts this page uses. A day that isn't a day is dropped, so it can't land on the wrong date. An empty place

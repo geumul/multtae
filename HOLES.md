@@ -15,9 +15,10 @@ Where sallimmang got in the way while building multtae. Each one: what I wanted,
    range, however narrow the place is. Not timed at 3,000 events yet.
 
 4. **Sorting and paging skip entries.** The README says not to sort when you want every entry, because an entry whose
-   day changes while you page can move past you. I sort, because soonest first is the page. Cost: an event whose day
-   changes mid-page-walk can be skipped. Paging only starts past 200 events, and the page stops after 10 pages (2,000
-   events), saying so, instead of showing part of a list.
+   day changes while you page can move past you. So I don't ask sallimmang to sort: every page is read in its own
+   order and sorted here, soonest first. Cost: all the events in the day range are fetched on every page view, and
+   sorted here. For 3,000 events Marisol measured 15 requests either way (15 ms fetched and sorted here, 35 ms sorted by sallimmang); a test checks that an event moved to an earlier day mid-walk is listed.
+   The page stops after 100 pages (20,000 events), and then says so.
 
 5. **Empty and removed look different.** An empty place is `null`. A field taken off the type is not there at all. I
    check for both. Cost: one more case in every reader.
