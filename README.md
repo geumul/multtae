@@ -7,8 +7,8 @@ sallimmang gets in the way. The events live in sallimmang. This page only reads 
 there's no login and no form that writes.
 
 **What the page promises:** the what's-on page shows events only. The server asks sallimmang for the event type and
-nothing else. The token can read everything in a sallimmang, so don't point this page at a sallimmang with phone
-numbers in it. Nobody's number is anywhere near this page while it only has events in it.
+nothing else, and the token you make in step 5 can't open anything else. A token that says `every type, also ones added later` on sallimmang's
+**Tokens** page was made before you could tick types: make a new one as in step 5, then delete the old one.
 
 ## Quickstart
 
@@ -31,8 +31,8 @@ and a Place. If that sallimmang had an `event` type before, read what it says it
 **4. Add some events.** Choose **Event**, then **Add an entry**. Fill in the title and the day. The place is optional:
 leave it empty and the page says **Place not given**. Day is required on the type, so every event has one; an entry with an empty day isn't listed.
 
-**5. Make a read token.** Choose **Tokens**, name it `multtae`, keep **Read**, press **Make token** and copy it. It's
-shown once.
+**5. Make a read token.** Choose **Tokens**, name it `multtae`, keep **Read**, tick **Event**, press **Make token**
+and copy it. It's shown once.
 
 **6. Start multtae,** with your token pasted in.
 

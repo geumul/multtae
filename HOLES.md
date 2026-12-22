@@ -5,6 +5,8 @@ Where sallimmang got in the way while building multtae. Each one: what I wanted,
 1. **Can't scope a token to one type.** A read token reads every type. I wanted a token that could only read `event`.
    Instead the server asks for the event type only (`src/sallimmang.ts`), and a test fails on any other. Cost: the
    promise is "the server asks for events", not "the server can't read phone numbers". The README says so.
+   **Closed by [sallimmang#95](https://github.com/geumul/sallimmang/issues/95):** a token now opens only the types ticked
+   when it's made, and the README says to tick **Event**.
 
 2. **Can't ask for "has a place".** I wanted only events with a place. Instead the page fetches every event in the
    day range and leaves out nothing for a missing place: it shows "Place not given". Cost: an event with no place is
