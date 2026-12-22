@@ -15,7 +15,7 @@ export type View = {
 };
 
 const STYLE = `
-body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 40rem; margin: 0 auto; padding: 1rem; overflow-wrap: break-word; }
 header p { margin: 0; color: #444; }
 form p { margin: 0.75rem 0; }
 label { display: block; font-weight: 600; }
@@ -25,7 +25,7 @@ button { padding: 0 1rem; border: 2px solid #1c3f94; border-radius: 4px; backgro
 button.main { background: #1c3f94; color: #fff; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid #1c3f94; outline-offset: 2px; }
 ol { padding-left: 1.25rem; }
-li { margin: 0.5rem 0; overflow-wrap: break-word; }
+li { margin: 0.5rem 0; }
 li > time, li > strong, li > span { display: block; }
 .missing { color: #555; font-style: italic; }
 .notice { border: 2px solid #1c3f94; border-radius: 4px; padding: 0.5rem 0.75rem; }
