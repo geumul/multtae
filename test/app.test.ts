@@ -36,11 +36,13 @@ async function multtaeFor(reply: Reply, { today = TODAY } = {}) {
 }
 
 // The list, as the page shows it: one line per event, in order.
-// Each line is its day, title and place, in that order, with " | " between them.
+// Each line is the day it's under, its title and its place, with " | " between them.
 function listed(body: string): string[] {
-  return [...body.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((match) =>
-    match[1].replace(/<[^>]+>/g, '\n').split('\n').map((part) => part.trim()).filter(Boolean).join(' | '),
-  );
+  const words = (markup: string) => markup.replace(/<[^>]+>/g, '\n').split('\n').map((part) => part.trim()).filter(Boolean);
+  return [...body.matchAll(/<section>([\s\S]*?)<\/section>/g)].flatMap(([, section]) => {
+    const [, heading] = /<h2>([\s\S]*?)<\/h2>/.exec(section)!;
+    return [...section.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, item]) => [...words(heading), ...words(item)].join(' | '));
+  });
 }
 
 test('asks sallimmang for the event type only, with the token, never the other types', async () => {
@@ -77,6 +79,31 @@ test('lists upcoming events soonest first, leaves out a day-less event, says whe
       'Thursday, 24 December 2026 | Harbour quiz | Dock hall',
     ]);
     assert.doesNotMatch(body, /No date/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('events on one day sit under one heading for it', async () => {
+  const app = await multtaeFor({
+    body: {
+      entries: [
+        eventEntry('a', { title: 'Quiz', day: '2026-12-24', place: 'Hall' }),
+        eventEntry('b', { title: 'Walk', day: '2026-12-23', place: 'Pier' }),
+        eventEntry('c', { title: 'Carols', day: '2026-12-24', place: 'Pier' }),
+      ],
+      next: null,
+    },
+  });
+  try {
+    const { body } = await app.get('/');
+    assert.equal(body.match(/<h2>/g)?.length, 2);
+    assert.equal(body.match(/Thursday, 24 December 2026/g)?.length, 1);
+    assert.deepEqual(listed(body), [
+      'Wednesday, 23 December 2026 | Walk | Pier',
+      'Thursday, 24 December 2026 | Carols | Pier',
+      'Thursday, 24 December 2026 | Quiz | Hall',
+    ]);
   } finally {
     await app.close();
   }
