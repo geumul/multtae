@@ -2,6 +2,7 @@
   "name": "multtae",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "물때: what's on, read from sallimmang",
   "type": "module",
   "engines": {

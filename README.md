@@ -89,3 +89,7 @@ npm test
 They run against a stand-in for sallimmang, written from its README, so they don't need one running.
 
 Built by [geumul](https://github.com/geumul/byeori).
+
+## License
+
+[MIT](LICENSE).
